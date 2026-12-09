@@ -22,6 +22,9 @@ def snapshot():
     for host in ('aws-0-eu-central-1.pooler.supabase.com','aws-1-eu-central-1.pooler.supabase.com'):
         p=subprocess.run(['psql','-X','-w','-h',host,'-p','5432','-U','training100_backup.bycdeoixtwwvtvfqrdrd','-d','postgres','-At','-v','ON_ERROR_STOP=1','-c',sql],env=env,capture_output=True,timeout=40)
         if p.returncode==0:break
+        err=p.stderr.decode(errors='replace').lower()
+        reason=next((label for pattern,label in [('certificate verify failed','TLS certificate verification'),('root certificate','TLS root certificate'),('password authentication failed','Password authentication'),('tenant or user not found','Pooler tenant or user not found'),('could not translate host','DNS'),('connection refused','Connection refused'),('timeout','Timeout'),('permission denied','SQL permission denied'),('no pg_hba','Host authentication policy')] if pattern in err),'Other PostgreSQL error')
+        print(host+': '+reason)
     else: raise RuntimeError('Database connection failed (pooler authentication, TLS or network)')
     rows=json.loads(p.stdout)
     if not rows or len(rows)>78 or len({r['user_id'] for r in rows})!=1:
