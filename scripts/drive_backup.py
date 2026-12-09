@@ -16,9 +16,14 @@ def secret(k):
     if not v: raise RuntimeError('Missing secret: '+k)
     return v
 def snapshot():
-    key=secret('SUPABASE_BACKUP_KEY')
-    url='https://bycdeoixtwwvtvfqrdrd.supabase.co/rest/v1/training_sessions?select=session_key,payload,revision,updated_at,user_id&order=session_key'
-    rows=json.loads(req(url,headers={'apikey':key,'Range':'0-999'}))
+    import subprocess
+    env={**os.environ,'PGPASSWORD':secret('SUPABASE_BACKUP_KEY'),'PGSSLMODE':'verify-full','PGSSLROOTCERT':'/etc/ssl/certs/ca-certificates.crt','PGCONNECT_TIMEOUT':'15'}
+    sql="select coalesce(json_agg(t),'[]'::json) from (select session_key,payload,user_id from public.training_sessions order by session_key) t"
+    for host in ('aws-0-eu-central-1.pooler.supabase.com','aws-1-eu-central-1.pooler.supabase.com'):
+        p=subprocess.run(['psql','-X','-w','-h',host,'-p','5432','-U','training100_backup.bycdeoixtwwvtvfqrdrd','-d','postgres','-At','-v','ON_ERROR_STOP=1','-c',sql],env=env,capture_output=True,timeout=40)
+        if p.returncode==0:break
+    else: raise RuntimeError('Database connection failed (pooler authentication, TLS or network)')
+    rows=json.loads(p.stdout)
     if not rows or len(rows)>78 or len({r['user_id'] for r in rows})!=1:
         raise RuntimeError('Unexpected database snapshot; no rotation performed')
     return {r['session_key']:r['payload'] for r in rows}
