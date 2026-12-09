@@ -16,8 +16,15 @@ def secret(k):
     if not v: raise RuntimeError('Missing secret: '+k)
     return v
 def snapshot():
-    import subprocess
-    env={**os.environ,'PGPASSWORD':secret('SUPABASE_BACKUP_KEY'),'PGSSLMODE':'verify-full','PGSSLROOTCERT':'/etc/ssl/certs/ca-certificates.crt','PGCONNECT_TIMEOUT':'15'}
+    import subprocess, tempfile, ssl
+    ca=req('https://supabase.com/prod-ca-2021.crt')
+    der=ssl.PEM_cert_to_DER_cert(ca.decode('ascii'))
+    if hashlib.sha256(der).hexdigest()!='807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa':
+        raise RuntimeError('Supabase CA fingerprint mismatch')
+    ca_file=tempfile.NamedTemporaryFile()
+    ca_file.write(ca)
+    ca_file.flush()
+    env={**os.environ,'PGPASSWORD':secret('SUPABASE_BACKUP_KEY'),'PGSSLMODE':'verify-full','PGSSLROOTCERT':ca_file.name,'PGCONNECT_TIMEOUT':'15'}
     sql="select coalesce(json_agg(t),'[]'::json) from (select session_key,payload,user_id from public.training_sessions order by session_key) t"
     for host in ('aws-0-eu-central-1.pooler.supabase.com','aws-1-eu-central-1.pooler.supabase.com'):
         p=subprocess.run(['psql','-X','-w','-h',host,'-p','5432','-U','training100_backup.bycdeoixtwwvtvfqrdrd','-d','postgres','-At','-v','ON_ERROR_STOP=1','-c',sql],env=env,capture_output=True,timeout=40)
