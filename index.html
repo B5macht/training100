@@ -14,4 +14,18 @@ const exerciseIcons={"bench":"<path d=\"M5 38h39M12 38v8m25-8v8\" stroke=\"#8585
 function refreshExerciseList(){const list=$('exerciseList');list.replaceChildren();let h=document.createElement('h3');h.textContent='Übungen';list.append(h);for(const div of $('exercises').children){const rows=[...div.querySelectorAll('tr[data-ex]')],n=+div.dataset.planned||rows.length,c=rows.filter(r=>+r.dataset.set<=n&&r.querySelector('.completed').checked).length,extra=rows.filter(r=>+r.dataset.set>n&&r.querySelector('.completed').checked).length;let b=document.createElement('button');b.type='button';b.className='exerciseLink'+(c===n?' complete':'');let left=document.createElement('span');left.textContent=(div.dataset.extra?'＋ ':'')+div.dataset.exercise;let detail=document.createElement('small');detail.textContent=div.querySelector('h3').textContent.split(' · ')[1]||'';left.append(detail);if(extra){let tag=document.createElement('small');tag.className='extraTag';tag.textContent='+'+extra+' Zusatz'+(extra===1?'satz':'sätze');left.append(tag)}let count=document.createElement('span');count.className='count';count.textContent=c===n?'✓':c+'/'+n;count.setAttribute('aria-label',c+' von '+n+' Sätzen');let ring=document.createElement('span');ring.className='setRing';ring.style.setProperty('--pct',(n?c/n*100:0)+'%');ring.append(count);b.dataset.group=div.dataset.group||(/Bankdrücken|Schrägbank/.test(div.dataset.exercise)?'push':/Rudern|Latzug|Latziehen|Face/.test(div.dataset.exercise)?'pull':/Bein/.test(div.dataset.exercise)?'legs':'arms');const pict=div.dataset.extra?null:exerciseIcon(div.dataset.exercise);if(pict)b.append(pict);b.append(left,ring);b.onclick=()=>{collect();openedExercise=div;$('exerciseSlot').append(div);$('exerciseTitle').textContent=div.dataset.exercise;showPage('exerciseDetail',false)};list.append(b)}}
 function showPage(next,save=true){if(save){collect();if(openedExercise){$('exercises').append(openedExercise);openedExercise=null}}page=next;for(const id of ['training','progressPage','historyPage','cloud','backupPage','logoutPage','exerciseDetail','infoPage'])$(id).hidden=!(id===next||next==='progressPage'&&id==='historyPage');$('nav').hidden=true;$('menuToggle').setAttribute('aria-expanded','false');for(const b of $('nav').querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.page===next?'page':'false');if(next==='training')refreshExerciseList();if(next==='progressPage')stats();window.scrollTo(0,0)}
 $('menuToggle').onclick=()=>{$('nav').hidden=!$('nav').hidden;$('menuToggle').setAttribute('aria-expanded',String(!$('nav').hidden))};for(const b of $('nav').querySelectorAll('button'))b.onclick=()=>showPage(b.dataset.page);$('exerciseBack').onclick=$('exerciseSave').onclick=()=>showPage('training');$('loginLink').onclick=()=>showPage('cloud');render();showPage('training',false);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);
+
+// Select on entry and on the first tap only. A second tap can position the caret.
+let firstTap = null;
+document.addEventListener('pointerdown', e => {
+  firstTap = e.target.matches('input[type=number]') && document.activeElement !== e.target ? e.target : null;
+}, true);
+function selectNumber(e) {
+  const field = e.target;
+  if (!field.matches('input[type=number]') || (e.type === 'click' && field !== firstTap)) return;
+  if (e.type === 'click') firstTap = null;
+  if (document.activeElement === field) field.select();
+}
+document.addEventListener('focusin', selectNumber);
+document.addEventListener('click', selectNumber);
 </script><script src="cloud.js"></script></body></html>
